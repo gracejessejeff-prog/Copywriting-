@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>日官代抽文案產生器</title>
+<style>
+:root{--pink:#ff8fb1;--pink2:#ffe3ec;--ink:#4a3b42;--bg:#fff8fa;--card:#fff;--line:#f3c9d6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;font-size:15px}
+.wrap{max-width:900px;margin:0 auto;padding:14px 16px 60px}
+h1{font-size:20px;margin:6px 0 12px}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 10px;color:#d6547f}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid .full{grid-column:1/-1}
+label{display:block;font-size:12px;color:#8a6f7a;margin-bottom:3px}
+input,textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;background:#fffdfd;color:var(--ink)}
+textarea{resize:vertical;line-height:1.5}
+input:focus,textarea:focus{outline:none;border-color:var(--pink)}
+input::placeholder,textarea::placeholder{color:#cdb6bf}
+.prize{display:grid;grid-template-columns:62px 1fr 1fr 62px 32px;gap:6px;margin-bottom:6px;align-items:center}
+.prize input{padding:7px 8px}
+.ph{font-size:11px;color:#8a6f7a}
+button{border:none;border-radius:999px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer;background:var(--pink);color:#fff}
+button.ghost{background:var(--pink2);color:#d6547f}
+button.x{padding:0;width:30px;height:30px;background:#f6e3e9;color:#b06a82}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.warn{font-size:13px;margin-top:6px}
+.ok{color:#2f9e63}.bad{color:#d6334f}
+#out{min-height:420px;font-size:14px}
+.sticky{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:14px 0 6px}
+#thumb{display:none;max-height:150px;max-width:100%;border-radius:8px;border:1px solid var(--line);margin-top:8px}
+#ocrStatus{font-size:13px;margin-top:8px;line-height:1.6}
+details{font-size:12px;margin-top:6px;color:#8a6f7a}
+details pre{white-space:pre-wrap;background:#faf3f5;border-radius:8px;padding:8px;max-height:200px;overflow:auto}
+@media(max-width:560px){.prize{grid-template-columns:58px 1fr 56px 30px}.prize .spec{grid-column:2/4;grid-row:2}.prize .del{grid-row:1;grid-column:4}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🎀 日官代抽文案產生器</h1>
+
+<div class="card">
+<h2>基本資訊</h2>
+<div class="grid">
+<div><label>日期</label><input id="date" placeholder="例：11/30(一)"></div>
+<div><label>標題（「日官限定：」後面）</label><input id="title" placeholder="例：我英-女孩們的故事"></div>
+<div><label>總抽數</label><input id="total" inputmode="numeric" placeholder="例：70"></div>
+<div><label>1抽金額（可直接打防搜尋寫法）</label><input id="price" placeholder="例：(two)(6)(0)"></div>
+<div><label>單帳號上限（抽）</label><input id="limit" placeholder="例：30-40"></div>
+<div><label>開始時間（打 10:00 或 16:00 自動轉換）</label><input id="time" placeholder="例：10:00 或 16:00"></div>
+<div class="full"><label>國際運費（1kg 的金額，其餘文字自動帶入）</label><input id="ship" inputmode="numeric" value="260"></div>
+</div>
+</div>
+
+<div class="card">
+<h2>上傳官網獎品表截圖（自動辨識數量）</h2>
+<div class="row">
+<input type="file" id="file" accept="image/*" style="flex:1;min-width:200px">
+</div>
+<div class="ph" style="margin-top:6px">也可以直接貼上圖片（電腦 Ctrl+V）。第一次辨識要下載辨識資料，需要網路、會久一點。截圖裁到只剩表格會更準。</div>
+<img id="thumb" alt="">
+<div id="ocrStatus"></div>
+<details id="rawBox" style="display:none"><summary>查看辨識出的原始文字</summary><pre id="raw"></pre></details>
+</div>
+
+<div class="card">
+<h2>獎品（數量可直接改）</h2>
+<div class="row" style="margin-bottom:8px">
+<label style="margin:0">最後賞</label>
+<input id="lastname" style="flex:1;min-width:160px" placeholder="名稱">
+<input id="lastqty" inputmode="numeric" style="width:60px" placeholder="數量">
+</div>
+<div class="ph" style="margin-bottom:4px">賞別 ／ 名稱 ／ 規格（如 10款隨機、可許願） ／ 數量</div>
+<div id="prizes"></div>
+<div class="row" style="margin-top:8px">
+<button class="ghost" onclick="addPrize()">＋ 新增一列</button>
+</div>
+<div id="sum" class="warn"></div>
+</div>
+
+<div class="card">
+<h2>文案區塊（可改）</h2>
+<label>排車／小賞說明</label>
+<textarea id="b1" rows="5">排到之後仍可跳車，可預先喊(包套>抽數)
+🎉小賞隨機分配，可以許願(請留言於記事本)
+♻️小賞放棄可節省國運(請留言於記事本)
+🙇額外服務若因品項複雜有疏漏疑慮，需請自行處理</textarea>
+<label style="margin-top:10px">進行方式</label>
+<textarea id="b2" rows="12">#進行方式
+1.直接喊抽數如+3，抽數不足從後方刪除
+2.選籤為主，電選大風吹為輔(遇系統LAG、時限不足或抽數過多時)，以確保發車及獎項正確
+3.多車包套抽最後賞：
+★配率極好限原班人馬(正常配率或深夜不限)
+★保底1抽：未滿時設定時間開放候補，不足大風吹
+4.如被直接全開或排序有爭議，則依順序至平台開抽
+#特殊情況特殊處理難以兼顧每個人想法請見諒</textarea>
+<label style="margin-top:10px">開抽即同意</label>
+<textarea id="b3" rows="9">#開抽即同意以下說明同樂
+1.官方出貨並無保護&長程運送盒損難免，不挑盒況 
+2.大量生產品皆默認官瑕初傷
+3.官方發貨抵台約5~10天，遇假期/天災/檢驗順延，通知時越快填單越快到手喔
+4.以記事本“戰績發表”發貨，請務必確認
+5.代抽方享解釋權，勿以個人或他群認知干擾進行
+6.收到三天內請記得開箱錄影(一鏡到底)以處理缺漏喔</textarea>
+<label style="margin-top:10px">各車明細（沒有就留空）</label>
+<textarea id="b4" rows="3"></textarea>
+</div>
+
+<div class="card">
+<h2>成品（可直接再手動修改）</h2>
+<textarea id="out" rows="24"></textarea>
+</div>
+
+<div class="sticky row">
+<button onclick="copyOut()" id="cp">📋 複製文案</button>
+<button class="ghost" onclick="gen()">重新產生（會覆蓋手動修改）</button>
+<button class="ghost" onclick="resetAll()" id="rs">清空資料</button>
+</div>
+</div>
+
+<script>
+const KEY="daiguan_tool_v3";
+const $=id=>document.getElementById(id);
+const fields=["date","title","total","price","limit","time","ship","lastname","lastqty","b1","b2","b3","b4"];
+const CLEAR=["date","title","total","price","limit","time","lastname","lastqty","b4"];
+
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}
+function addPrize(v){
+  v=v||["","","",""];
+  const d=document.createElement("div");d.className="prize";
+  d.innerHTML='<input class="k" placeholder="A賞" value="'+esc(v[0])+'"><input class="n" placeholder="名稱" value="'+esc(v[1])+'"><input class="spec" placeholder="規格" value="'+esc(v[2])+'"><input class="q" inputmode="numeric" placeholder="數量" value="'+esc(v[3])+'"><button class="x del" title="刪除">×</button>';
+  d.querySelector(".del").onclick=()=>{d.remove();gen();save()};
+  d.querySelectorAll("input").forEach(i=>i.addEventListener("input",()=>{gen();save()}));
+  $("prizes").appendChild(d);
+  return d;
+}
+function prizes(){return [...document.querySelectorAll(".prize")].map(r=>[r.querySelector(".k").value.trim(),r.querySelector(".n").value.trim(),r.querySelector(".spec").value.trim(),r.querySelector(".q").value.trim()])}
+
+/* 10:00 -> 上午(1)(0)點開始 ; 16:00 -> 下午(4)點開始 */
+function wrapDigits(n){return String(n).split("").map(d=>"("+d+")").join("")}
+function fmtTime(s){
+  s=s.trim();if(!s)return "";
+  const m=s.match(/^(\d{1,2})(?:[:：](\d{1,2}))?$/);
+  if(!m)return s;
+  const h=+m[1],mi=m[2]?+m[2]:0;
+  if(h>24||mi>59)return s;
+  const p=h<6?"凌晨":h<12?"上午":h===12?"中午":h<18?"下午":"晚上";
+  const h12=h>12?h-12:(h===0?12:h);
+  return p+wrapDigits(h12)+"點"+(mi?wrapDigits(String(mi).padStart(2,"0"))+"分":"")+"開始";
+}
+
+function gen(){
+  const g=id=>$(id).value.trim();
+  const head=[];
+  if(g("date")||g("title"))head.push((g("date")?g("date"):"")+"日官限定"+(g("title")?"："+g("title"):""));
+  const p2=[];
+  if(g("total"))p2.push(g("total")+"抽");
+  if(g("price"))p2.push("1抽"+g("price"));
+  if(g("limit"))p2.push("單帳號上限"+g("limit")+"抽");
+  if(p2.length)head.push(p2.join("，"));
+  if(g("ship"))head.push("國際運費1kg/"+g("ship")+"(以500g起算，實秤實銷)");
+  const t=fmtTime(g("time"));if(t)head.push(t);
+
+  const pr=[];let sum=0;
+  if(g("lastname"))pr.push("最後賞 "+g("lastname")+"*"+(g("lastqty")||"1"));
+  prizes().forEach(p=>{
+    if(!p[0]&&!p[1]&&!p[2]&&!p[3])return;
+    pr.push((p[0]?p[0]+" ":"")+p[1]+p[2]+(p[3]?"*"+p[3]:""));
+    sum+=parseInt(p[3])||0;
+  });
+
+  const parts=[head.join("\n"),pr.join("\n"),$("b1").value.trim(),$("b2").value.trim(),$("b3").value.trim()].filter(Boolean);
+  let out=parts.join("\n\n");
+  if(g("b4"))out+="\n---\n各車明細：\n"+$("b4").value.trim();
+  $("out").value=out;
+
+  const tot=parseInt(g("total"))||0;
+  if(!sum&&!tot)$("sum").innerHTML="";
+  else $("sum").innerHTML=sum===tot?'<span class="ok">✔ 小賞合計 '+sum+' 抽，與總抽數相符</span>':'<span class="bad">⚠ 小賞合計 '+sum+' 抽，總抽數 '+(tot||"未填")+'（不含最後賞）</span>';
+}
+
+function save(){try{const o={};fields.forEach(f=>o[f]=$(f).value);o.p=prizes();localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}}
+function load(){
+  let o=null;try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  if(o){fields.forEach(f=>{if(o[f]!=null)$(f).value=o[f]});(o.p||[]).forEach(addPrize)}
+  if(!$("prizes").children.length)addPrize();
+}
+
+let armed=false,tm;
+function resetAll(){
+  const b=$("rs");
+  if(!armed){armed=true;b.textContent="再按一次確認清空";tm=setTimeout(()=>{armed=false;b.textContent="清空資料"},3000);return}
+  clearTimeout(tm);armed=false;b.textContent="清空資料";
+  CLEAR.forEach(f=>$(f).value="");$("ship").value="260";
+  $("prizes").innerHTML="";addPrize();
+  $("ocrStatus").textContent="";$("thumb").style.display="none";$("rawBox").style.display="none";$("file").value="";
+  gen();save();
+}
+
+function copyOut(){
+  const t=$("out");t.select();t.setSelectionRange(0,99999);
+  const done=()=>{$("cp").textContent="✅ 已複製";setTimeout(()=>$("cp").textContent="📋 複製文案",1500)};
+  if(navigator.clipboard)navigator.clipboard.writeText(t.value).then(done,()=>{document.execCommand("copy");done()});
+  else{document.execCommand("copy");done()}
+}
+
+/* ---------- 圖片辨識（Tesseract.js，在瀏覽器內執行） ---------- */
+function loadTess(){
+  return new Promise((res,rej)=>{
+    if(window.Tesseract)return res();
+    const s=document.createElement("script");
+    s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    s.onload=res;s.onerror=()=>rej(new Error("load"));
+    document.head.appendChild(s);
+  });
+}
+const toHalf=c=>String.fromCharCode(c.charCodeAt(0)>0xFF00?c.charCodeAt(0)-0xFEE0:c.charCodeAt(0));
+function firstQty(buf){
+  buf=buf.replace(/全\s*\d+\s*[種种柱]/g," ").replace(/\d+\s*[種种]/g," ");
+  const m=buf.match(/(?:^|[^0-9A-Za-z])(\d{1,3})(?![0-9A-Za-z])/);
+  return m?m[1]:"";
+}
+function parseOCR(text){
+  const lines=text.split(/\n/).map(s=>s.replace(/\u3000/g," ").replace(/^[\s|｜\[\]\-_.:：]+/,"").trim()).filter(Boolean);
+  const rows={},order=[];let cur=null,hasLast=false;
+  for(const line of lines){
+    const h=line.match(/^([A-HＡ-Ｈ])\s*[賞貫資嘗]\s*(.*)$/);
+    if(h){cur=toHalf(h[1]);if(!rows[cur]){rows[cur]="";order.push(cur)}rows[cur]+=" "+h[2];continue}
+    if(/ラスト|ワン賞/.test(line)){hasLast=true;cur=null;continue}
+    if(cur)rows[cur]+=" "+line;
+  }
+  const tm=text.match(/(\d{1,3})\s*[本木]\s*[）)]/)||text.match(/[（(]\s*(\d{1,3})\s*[本木]/);
+  return {order,qty:Object.fromEntries(order.map(k=>[k,firstQty(rows[k])])),hasLast,total:tm?tm[1]:""};
+}
+function applyOCR(r){
+  const rowsEls=[...document.querySelectorAll(".prize")];
+  rowsEls.forEach(el=>{if([...el.querySelectorAll("input")].every(i=>!i.value.trim()))el.remove()});
+  const miss=[];
+  r.order.forEach(k=>{
+    const q=r.qty[k];
+    let el=[...document.querySelectorAll(".prize")].find(e=>e.querySelector(".k").value.trim().toUpperCase().startsWith(k));
+    if(!el)el=addPrize([k+"賞","","",""]);
+    if(q)el.querySelector(".q").value=q;else miss.push(k+"賞");
+  });
+  if(r.total)$("total").value=r.total;
+  if(r.hasLast&&!$("lastqty").value.trim())$("lastqty").value="1";
+  if(!$("prizes").children.length)addPrize();
+  gen();save();
+  return miss;
+}
+async function runOCR(file){
+  const st=$("ocrStatus");
+  $("thumb").src=URL.createObjectURL(file);$("thumb").style.display="block";
+  st.innerHTML="⏳ 載入辨識引擎…";
+  try{await loadTess()}catch(e){st.innerHTML='<span class="bad">辨識引擎載入失敗（需要網路）。可以先手動填數量。</span>';return}
+  try{
+    const names={"loading tesseract core":"載入引擎","loading language traineddata":"下載日文辨識資料（第一次較久）","initializing api":"初始化","recognizing text":"辨識中"};
+    const worker=await Tesseract.createWorker("jpn+eng",1,{logger:m=>{st.innerHTML="⏳ "+(names[m.status]||m.status)+" "+Math.round((m.progress||0)*100)+"%"}});
+    await worker.setParameters({tessedit_pageseg_mode:"6",preserve_interword_spaces:"1"});
+    const {data}=await worker.recognize(file);
+    await worker.terminate();
+    $("raw").textContent=data.text;$("rawBox").style.display="block";
+    const r=parseOCR(data.text);
+    if(!r.order.length){st.innerHTML='<span class="bad">沒有辨識到「A賞、B賞…」，請把截圖裁到只剩獎品表再試，或手動輸入。</span>';return}
+    const miss=applyOCR(r);
+    st.innerHTML='<span class="ok">✔ 已填入：'+r.order.map(k=>k+"賞 "+(r.qty[k]||"?")).join("、")+(r.total?"（總 "+r.total+" 抽）":"")+'</span>'+(miss.length?'<br><span class="bad">⚠ 這些沒讀到數量，請手動補：'+miss.join("、")+'</span>':"")+'<br><span class="ph">辨識可能有誤，請對照下方「小賞合計」核對。</span>';
+  }catch(e){st.innerHTML='<span class="bad">辨識失敗：'+esc(e.message||e)+'。可以先手動填數量。</span>'}
+}
+$("file").addEventListener("change",e=>{if(e.target.files[0])runOCR(e.target.files[0])});
+document.addEventListener("paste",e=>{
+  const it=[...(e.clipboardData&&e.clipboardData.items||[])].find(i=>i.type.startsWith("image/"));
+  if(it){const f=it.getAsFile();if(f)runOCR(f)}
+});
+
+fields.forEach(f=>$(f).addEventListener("input",()=>{gen();save()}));
+load();gen();
+</script>
+</body>
+</html>
