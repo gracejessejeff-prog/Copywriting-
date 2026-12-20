@@ -19,12 +19,13 @@ input,textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;padd
 textarea{resize:vertical;line-height:1.5}
 input:focus,textarea:focus{outline:none;border-color:var(--pink)}
 input::placeholder,textarea::placeholder{color:#cdb6bf}
-.prize{display:grid;grid-template-columns:62px 1fr 1fr 62px 32px;gap:6px;margin-bottom:6px;align-items:center}
+.prize{display:grid;grid-template-columns:62px 1fr 1fr 58px auto;gap:6px;margin-bottom:6px;align-items:center}
 .prize input{padding:7px 8px}
+.ctl{display:flex;gap:3px}
 .ph{font-size:11px;color:#8a6f7a}
 button{border:none;border-radius:999px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer;background:var(--pink);color:#fff}
 button.ghost{background:var(--pink2);color:#d6547f}
-button.x{padding:0;width:30px;height:30px;background:#f6e3e9;color:#b06a82}
+button.x{padding:0;width:28px;height:30px;font-size:12px;background:#f6e3e9;color:#b06a82}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .warn{font-size:13px;margin-top:6px}
 .ok{color:#2f9e63}.bad{color:#d6334f}
@@ -34,7 +35,12 @@ button.x{padding:0;width:30px;height:30px;background:#f6e3e9;color:#b06a82}
 #ocrStatus{font-size:13px;margin-top:8px;line-height:1.6}
 details{font-size:12px;margin-top:6px;color:#8a6f7a}
 details pre{white-space:pre-wrap;background:#faf3f5;border-radius:8px;padding:8px;max-height:200px;overflow:auto}
-@media(max-width:560px){.prize{grid-template-columns:58px 1fr 56px 30px}.prize .spec{grid-column:2/4;grid-row:2}.prize .del{grid-row:1;grid-column:4}.grid{grid-template-columns:1fr}}
+@media(max-width:560px){
+ .prize{grid-template-columns:54px 1fr 76px}
+ .prize .k{grid-row:1;grid-column:1}.prize .n{grid-row:1;grid-column:2}.prize .q{grid-row:1;grid-column:3}
+ .prize .spec{grid-row:2;grid-column:1/3}.prize .ctl{grid-row:2;grid-column:3;justify-self:end}
+ .grid{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
@@ -59,14 +65,14 @@ details pre{white-space:pre-wrap;background:#faf3f5;border-radius:8px;padding:8p
 <div class="row">
 <input type="file" id="file" accept="image/*" style="flex:1;min-width:200px">
 </div>
-<div class="ph" style="margin-top:6px">也可以直接貼上圖片（電腦 Ctrl+V）。第一次辨識要下載辨識資料，需要網路、會久一點。截圖裁到只剩表格會更準。</div>
+<div class="ph" style="margin-top:6px">也可以直接貼上圖片（電腦 Ctrl+V）。第一次辨識要下載辨識資料，需要網路、會久一點。截圖裁到只剩表格會更準。辨識不到的賞別會補上空列，讓你手動填數量。</div>
 <img id="thumb" alt="">
 <div id="ocrStatus"></div>
 <details id="rawBox" style="display:none"><summary>查看辨識出的原始文字</summary><pre id="raw"></pre></details>
 </div>
 
 <div class="card">
-<h2>獎品（數量可直接改）</h2>
+<h2>獎品（賞別、名稱、數量都能改，可上下移）</h2>
 <div class="row" style="margin-bottom:8px">
 <label style="margin:0">最後賞</label>
 <input id="lastname" style="flex:1;min-width:160px" placeholder="名稱">
@@ -75,7 +81,8 @@ details pre{white-space:pre-wrap;background:#faf3f5;border-radius:8px;padding:8p
 <div class="ph" style="margin-bottom:4px">賞別 ／ 名稱 ／ 規格（如 10款隨機、可許願） ／ 數量</div>
 <div id="prizes"></div>
 <div class="row" style="margin-top:8px">
-<button class="ghost" onclick="addPrize()">＋ 新增一列</button>
+<button class="ghost" onclick="addPrize();gen();save()">＋ 新增一列</button>
+<button class="ghost" onclick="sortPrizes()">依賞別排序</button>
 </div>
 <div id="sum" class="warn"></div>
 </div>
@@ -104,7 +111,7 @@ details pre{white-space:pre-wrap;background:#faf3f5;border-radius:8px;padding:8p
 4.以記事本“戰績發表”發貨，請務必確認
 5.代抽方享解釋權，勿以個人或他群認知干擾進行
 6.收到三天內請記得開箱錄影(一鏡到底)以處理缺漏喔</textarea>
-<label style="margin-top:10px">各車明細（沒有就留空）</label>
+<label style="margin-top:10px">各車明細（成品一定會顯示這一段，沒有就留空）</label>
 <textarea id="b4" rows="3"></textarea>
 </div>
 
@@ -127,19 +134,39 @@ const fields=["date","title","total","price","limit","time","ship","lastname","l
 const CLEAR=["date","title","total","price","limit","time","lastname","lastqty","b4"];
 
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}
+
+/* 下一個賞別：依最後一列的字母 +1，沒有就 A賞 */
+function nextLetter(){
+  const ks=[...document.querySelectorAll(".prize .k")];
+  for(let i=ks.length-1;i>=0;i--){
+    const m=ks[i].value.trim().match(/^([A-Ya-y])\s*賞/);
+    if(m)return String.fromCharCode(m[1].toUpperCase().charCodeAt(0)+1)+"賞";
+  }
+  return ks.length?"":"A賞";
+}
 function addPrize(v){
-  v=v||["","","",""];
+  v=v||[nextLetter(),"","",""];
   const d=document.createElement("div");d.className="prize";
-  d.innerHTML='<input class="k" placeholder="A賞" value="'+esc(v[0])+'"><input class="n" placeholder="名稱" value="'+esc(v[1])+'"><input class="spec" placeholder="規格" value="'+esc(v[2])+'"><input class="q" inputmode="numeric" placeholder="數量" value="'+esc(v[3])+'"><button class="x del" title="刪除">×</button>';
+  d.innerHTML='<input class="k" placeholder="A賞" value="'+esc(v[0])+'"><input class="n" placeholder="名稱" value="'+esc(v[1])+'"><input class="spec" placeholder="規格" value="'+esc(v[2])+'"><input class="q" inputmode="numeric" placeholder="數量" value="'+esc(v[3])+'"><div class="ctl"><button class="x up" title="上移">▲</button><button class="x dn" title="下移">▼</button><button class="x del" title="刪除">×</button></div>';
   d.querySelector(".del").onclick=()=>{d.remove();gen();save()};
+  d.querySelector(".up").onclick=()=>{const p=d.previousElementSibling;if(p){d.parentNode.insertBefore(d,p);gen();save()}};
+  d.querySelector(".dn").onclick=()=>{const n=d.nextElementSibling;if(n){d.parentNode.insertBefore(n,d);gen();save()}};
   d.querySelectorAll("input").forEach(i=>i.addEventListener("input",()=>{gen();save()}));
   $("prizes").appendChild(d);
   return d;
 }
 function prizes(){return [...document.querySelectorAll(".prize")].map(r=>[r.querySelector(".k").value.trim(),r.querySelector(".n").value.trim(),r.querySelector(".spec").value.trim(),r.querySelector(".q").value.trim()])}
+function sortPrizes(){
+  const rows=[...document.querySelectorAll(".prize")].map((el,i)=>{
+    const m=el.querySelector(".k").value.trim().match(/^([A-Za-z])/);
+    return {el,i,c:m?m[1].toUpperCase().charCodeAt(0):999};
+  });
+  rows.sort((a,b)=>a.c-b.c||a.i-b.i);
+  rows.forEach(r=>$("prizes").appendChild(r.el));
+  gen();save();
+}
 
-/* 10:00 -> 上午(1)(0)點開始 ; 16:00 -> 下午(4)點開始 */
-function wrapDigits(n){return String(n).split("").map(d=>"("+d+")").join("")}
+/* 10:00 -> 上午10點開始 ; 16:00 -> 下午4點開始 ; 10:30 -> 上午10點30分開始 */
 function fmtTime(s){
   s=s.trim();if(!s)return "";
   const m=s.match(/^(\d{1,2})(?:[:：](\d{1,2}))?$/);
@@ -148,7 +175,7 @@ function fmtTime(s){
   if(h>24||mi>59)return s;
   const p=h<6?"凌晨":h<12?"上午":h===12?"中午":h<18?"下午":"晚上";
   const h12=h>12?h-12:(h===0?12:h);
-  return p+wrapDigits(h12)+"點"+(mi?wrapDigits(String(mi).padStart(2,"0"))+"分":"")+"開始";
+  return p+h12+"點"+(mi?String(mi).padStart(2,"0")+"分":"")+"開始";
 }
 
 function gen(){
@@ -166,14 +193,14 @@ function gen(){
   const pr=[];let sum=0;
   if(g("lastname"))pr.push("最後賞 "+g("lastname")+"*"+(g("lastqty")||"1"));
   prizes().forEach(p=>{
-    if(!p[0]&&!p[1]&&!p[2]&&!p[3])return;
+    if(!p[1]&&!p[2]&&!p[3])return;
     pr.push((p[0]?p[0]+" ":"")+p[1]+p[2]+(p[3]?"*"+p[3]:""));
     sum+=parseInt(p[3])||0;
   });
 
   const parts=[head.join("\n"),pr.join("\n"),$("b1").value.trim(),$("b2").value.trim(),$("b3").value.trim()].filter(Boolean);
   let out=parts.join("\n\n");
-  if(g("b4"))out+="\n---\n各車明細：\n"+$("b4").value.trim();
+  out+="\n---\n各車明細：\n"+$("b4").value.trim();
   $("out").value=out;
 
   const tot=parseInt(g("total"))||0;
@@ -219,35 +246,50 @@ function loadTess(){
 const toHalf=c=>String.fromCharCode(c.charCodeAt(0)>0xFF00?c.charCodeAt(0)-0xFEE0:c.charCodeAt(0));
 function firstQty(buf){
   buf=buf.replace(/全\s*\d+\s*[種种柱]/g," ").replace(/\d+\s*[種种]/g," ");
+  buf=buf.replace(/(\d)[Oo](?![0-9A-Za-z])/g,(m,a)=>a+"0");
   const m=buf.match(/(?:^|[^0-9A-Za-z])(\d{1,3})(?![0-9A-Za-z])/);
   return m?m[1]:"";
 }
 function parseOCR(text){
-  const lines=text.split(/\n/).map(s=>s.replace(/\u3000/g," ").replace(/^[\s|｜\[\]\-_.:：]+/,"").trim()).filter(Boolean);
-  const rows={},order=[];let cur=null,hasLast=false;
+  const lines=text.split(/\n/).map(s=>s.replace(/\u3000/g," ").trim()).filter(Boolean);
+  const rows={};let cur=null,hasLast=false;
+  const re=/(^|[\s|｜])([A-ZＡ-Ｚ])\s*[賞貫資嘗]/g;
   for(const line of lines){
-    const h=line.match(/^([A-HＡ-Ｈ])\s*[賞貫資嘗]\s*(.*)$/);
-    if(h){cur=toHalf(h[1]);if(!rows[cur]){rows[cur]="";order.push(cur)}rows[cur]+=" "+h[2];continue}
     if(/ラスト|ワン賞/.test(line)){hasLast=true;cur=null;continue}
-    if(cur)rows[cur]+=" "+line;
+    const ms=[...line.matchAll(re)];
+    if(!ms.length){if(cur)rows[cur]+=" "+line;continue}
+    if(cur)rows[cur]+=" "+line.slice(0,ms[0].index);
+    ms.forEach((m,i)=>{
+      cur=toHalf(m[2]);if(rows[cur]==null)rows[cur]="";
+      const st=m.index+m[0].length,en=i+1<ms.length?ms[i+1].index:line.length;
+      rows[cur]+=" "+line.slice(st,en);
+    });
   }
+  const order=Object.keys(rows).sort();
   const tm=text.match(/(\d{1,3})\s*[本木]\s*[）)]/)||text.match(/[（(]\s*(\d{1,3})\s*[本木]/);
   return {order,qty:Object.fromEntries(order.map(k=>[k,firstQty(rows[k])])),hasLast,total:tm?tm[1]:""};
 }
+function mergeR(a,b){
+  const order=[...new Set([...a.order,...b.order])].sort();
+  const qty={};order.forEach(k=>qty[k]=(a.qty[k]||b.qty[k]||""));
+  return {order,qty,hasLast:a.hasLast||b.hasLast,total:a.total||b.total};
+}
 function applyOCR(r){
-  const rowsEls=[...document.querySelectorAll(".prize")];
-  rowsEls.forEach(el=>{if([...el.querySelectorAll("input")].every(i=>!i.value.trim()))el.remove()});
+  document.querySelectorAll(".prize").forEach(el=>{
+    if(!el.querySelector(".n").value.trim()&&!el.querySelector(".spec").value.trim()&&!el.querySelector(".q").value.trim())el.remove();
+  });
   const miss=[];
-  r.order.forEach(k=>{
-    const q=r.qty[k];
+  const maxC=Math.max(...r.order.map(k=>k.charCodeAt(0)));
+  for(let c=65;c<=maxC;c++){
+    const k=String.fromCharCode(c);
     let el=[...document.querySelectorAll(".prize")].find(e=>e.querySelector(".k").value.trim().toUpperCase().startsWith(k));
     if(!el)el=addPrize([k+"賞","","",""]);
+    const q=r.qty[k];
     if(q)el.querySelector(".q").value=q;else miss.push(k+"賞");
-  });
+  }
   if(r.total)$("total").value=r.total;
   if(r.hasLast&&!$("lastqty").value.trim())$("lastqty").value="1";
-  if(!$("prizes").children.length)addPrize();
-  gen();save();
+  sortPrizes();
   return miss;
 }
 async function runOCR(file){
@@ -257,15 +299,19 @@ async function runOCR(file){
   try{await loadTess()}catch(e){st.innerHTML='<span class="bad">辨識引擎載入失敗（需要網路）。可以先手動填數量。</span>';return}
   try{
     const names={"loading tesseract core":"載入引擎","loading language traineddata":"下載日文辨識資料（第一次較久）","initializing api":"初始化","recognizing text":"辨識中"};
-    const worker=await Tesseract.createWorker("jpn+eng",1,{logger:m=>{st.innerHTML="⏳ "+(names[m.status]||m.status)+" "+Math.round((m.progress||0)*100)+"%"}});
+    let pass=1;
+    const worker=await Tesseract.createWorker("jpn+eng",1,{logger:m=>{st.innerHTML="⏳ "+(names[m.status]||m.status)+" "+Math.round((m.progress||0)*100)+"%（第 "+pass+"/2 輪）"}});
     await worker.setParameters({tessedit_pageseg_mode:"6",preserve_interword_spaces:"1"});
-    const {data}=await worker.recognize(file);
+    const d1=(await worker.recognize(file)).data.text;
+    pass=2;
+    await worker.setParameters({tessedit_pageseg_mode:"4"});
+    const d2=(await worker.recognize(file)).data.text;
     await worker.terminate();
-    $("raw").textContent=data.text;$("rawBox").style.display="block";
-    const r=parseOCR(data.text);
+    $("raw").textContent="【第1輪】\n"+d1+"\n\n【第2輪】\n"+d2;$("rawBox").style.display="block";
+    const r=mergeR(parseOCR(d1),parseOCR(d2));
     if(!r.order.length){st.innerHTML='<span class="bad">沒有辨識到「A賞、B賞…」，請把截圖裁到只剩獎品表再試，或手動輸入。</span>';return}
     const miss=applyOCR(r);
-    st.innerHTML='<span class="ok">✔ 已填入：'+r.order.map(k=>k+"賞 "+(r.qty[k]||"?")).join("、")+(r.total?"（總 "+r.total+" 抽）":"")+'</span>'+(miss.length?'<br><span class="bad">⚠ 這些沒讀到數量，請手動補：'+miss.join("、")+'</span>':"")+'<br><span class="ph">辨識可能有誤，請對照下方「小賞合計」核對。</span>';
+    st.innerHTML='<span class="ok">✔ 已填入：'+r.order.filter(k=>r.qty[k]).map(k=>k+"賞 "+r.qty[k]).join("、")+(r.total?"（總 "+r.total+" 抽）":"")+'</span>'+(miss.length?'<br><span class="bad">⚠ 沒讀到數量：'+miss.join("、")+'（已補上空列，請手動填）</span>':"")+'<br><span class="ph">辨識可能有誤，請對照下方「小賞合計」核對。</span>';
   }catch(e){st.innerHTML='<span class="bad">辨識失敗：'+esc(e.message||e)+'。可以先手動填數量。</span>'}
 }
 $("file").addEventListener("change",e=>{if(e.target.files[0])runOCR(e.target.files[0])});
