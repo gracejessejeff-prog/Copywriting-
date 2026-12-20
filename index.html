@@ -51,7 +51,7 @@ details pre{white-space:pre-wrap;background:#f1f3f6;border-radius:8px;padding:8p
 <h2>基本資訊</h2>
 <div class="grid">
 <div><label>日期</label><input id="date" placeholder="例：11/30(一)"></div>
-<div><label>標題（「日官限定：」後面）</label><input id="title" placeholder="例：我英-女孩們的故事"></div>
+<div><label>標題（接在日期後面，字樣自己打）</label><input id="title" placeholder="例：日官限定：我英-女孩們的故事"></div>
 <div><label>總抽數</label><input id="total" inputmode="numeric" placeholder="例：70"></div>
 <div><label>1抽金額（可直接打防搜尋寫法）</label><input id="price" placeholder="例：(two)(6)(0)"></div>
 <div><label>單帳號上限（抽）</label><input id="limit" placeholder="例：30-40"></div>
@@ -181,7 +181,7 @@ function fmtTime(s){
 function gen(){
   const g=id=>$(id).value.trim();
   const head=[];
-  if(g("date")||g("title"))head.push((g("date")?g("date"):"")+"日官限定"+(g("title")?"："+g("title"):""));
+  if(g("date")||g("title"))head.push(g("date")+g("title"));
   const p2=[];
   if(g("total"))p2.push(g("total")+"抽");
   if(g("price"))p2.push("1抽"+g("price"));
